@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Gesture Galaxy</title>
+
+<style>
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    overflow: hidden;
+    background: #03020c;
+    font-family: Arial, sans-serif;
+    color: white;
+}
+
+canvas {
+    display: block;
+}
+
+h1 {
+    position: absolute;
+    top: 25px;
+    width: 100%;
+    text-align: center;
+    font-size: 30px;
+    letter-spacing: 8px;
+    color: #d9caff;
+    text-shadow: 0 0 20px #9b5cff;
+    pointer-events: none;
+}
+
+#cameraBox {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    width: 240px;
+    border: 2px solid #9b5cff;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #100c20;
+    box-shadow: 0 0 20px #673ab7;
+}
+
+#backendCam {
+    width: 100%;
+    height: 160px;
+    object-fit: cover;
+    display: block;
+    background: #100c20;
+}
+
+#cameraLabel {
+    padding: 8px;
+    text-align: center;
+    font-size: 11px;
+    letter-spacing: 2px;
+}
+
+#instructions {
+    position: absolute;
+    left: 25px;
+    bottom: 25px;
+    line-height: 2;
+    font-size: 14px;
+    color: #d5caff;
+    background: rgba(15, 10, 35, 0.8);
+    padding: 15px 20px;
+    border: 1px solid #513b8c;
+    border-radius: 12px;
+}
+
+#status {
+    position: absolute;
+    top: 85px;
+    left: 25px;
+    color: #67f5ff;
+    font-size: 14px;
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>GESTURE GALAXY</h1>
+
+<div id="status">Connecting to backend...</div>
+
+<div id="cameraBox">
+
+    <img id="backendCam" alt="Waiting for webcam feed">
+
+    <div id="cameraLabel">
+        LIVE HAND TRACKING
+    </div>
+
+</div>
+
+<div id="instructions">
+
+    OPEN PALM → EXPAND<br>
+    PINCH → CONTRACT<br>
+    MOVE HAND → ROTATE<br>
+    FIST → KEEP COLOURS
+
+</div>
+
+<script type="module">
+
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+
+// SCENE
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(
+    60,
+    window.innerWidth / window.innerHeight,
+    0.1,
+    1000
+);
+
+camera.position.z = 55;
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+);
+
+document.body.appendChild(renderer.domElement);
+
+
+// PARTICLES
+
+const particleCount = 18000;
+
+const positions = new Float32Array(
+    particleCount * 3
+);
+
+const colors = new Float32Array(
+    particleCount * 3
+);
+
+const geometry = new THREE.BufferGeometry();
+
+const palette = [
+    new THREE.Color("#a855f7"),
+    new THREE.Color("#3b82f6"),
+    new THREE.Color("#ec4899"),
+    new THREE.Color("#22d3ee")
+];
+
+for (let i = 0; i < particleCount; i++) {
+
+    const ray = Math.floor(Math.random() * 24);
+
+    const angle =
+        (ray / 24) * Math.PI * 2;
+
+    const distance =
+        2 + Math.random() * 24;
+
+    const spread =
+        (Math.random() - 0.5) * 0.7;
+
+    positions[i * 3] =
+        Math.cos(angle + spread) * distance;
+
+    positions[i * 3 + 1] =
+        Math.sin(angle + spread) * distance;
+
+    positions[i * 3 + 2] =
+        (Math.random() - 0.5) * 12;
+
+    const color = palette[
+        Math.floor(Math.random() * palette.length)
+    ];
+
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+
+}
+
+geometry.setAttribute(
+    "position",
+    new THREE.BufferAttribute(positions, 3)
+);
+
+geometry.setAttribute(
+    "color",
+    new THREE.BufferAttribute(colors, 3)
+);
+
+const material = new THREE.PointsMaterial({
+    size: 0.16,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+});
+
+const galaxy = new THREE.Points(
+    geometry,
+    material
+);
+
+scene.add(galaxy);
+
+
+// CENTRAL GLOW
+
+const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(1.5, 32, 32),
+    new THREE.MeshBasicMaterial({
+        color: 0x9b5cff,
+        transparent: true,
+        opacity: 0.65
+    })
+);
+
+scene.add(glow);
+
+
+// BACKGROUND STARS
+
+const starPositions = [];
+
+for (let i = 0; i < 2000; i++) {
+
+    starPositions.push(
+        (Math.random() - 0.5) * 150,
+        (Math.random() - 0.5) * 150,
+        (Math.random() - 0.5) * 100
+    );
+
+}
+
+const starGeometry = new THREE.BufferGeometry();
+
+starGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+        starPositions,
+        3
+    )
+);
+
+const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.12
+    })
+);
+
+scene.add(stars);
+
+
+// GESTURE VARIABLES
+
+let targetScale = 1;
+let currentScale = 1;
+
+let targetRotationX = 0;
+let targetRotationY = 0;
+
+const status = document.getElementById("status");
+
+const backendCam =
+    document.getElementById("backendCam");
+
+
+// WEBSOCKET
+
+const socket = new WebSocket(
+    "ws://127.0.0.1:9000"
+);
+
+socket.onopen = () => {
+
+    status.textContent = "BACKEND CONNECTED";
+
+};
+
+socket.onclose = () => {
+
+    status.textContent = "BACKEND DISCONNECTED";
+
+};
+
+socket.onerror = () => {
+
+    status.textContent =
+        "Connection error - check Python backend";
+
+};
+
+socket.onmessage = (event) => {
+
+    const data = JSON.parse(event.data);
+
+    // Display actual Python webcam feed
+
+    if (data.frame) {
+
+        backendCam.src =
+            "data:image/jpeg;base64," + data.frame;
+
+    }
+
+    // Rotate using hand movement
+
+    targetRotationY =
+        (data.x - 0.5) * 3;
+
+    targetRotationX =
+        (data.y - 0.5) * 2;
+
+
+    // Gesture controls
+
+    if (data.gesture === "open") {
+
+        targetScale = 1.65;
+
+        status.textContent =
+            "OPEN PALM - EXPANDING";
+
+    }
+
+    else if (data.gesture === "pinch") {
+
+        targetScale = 0.45;
+
+        status.textContent =
+            "PINCH - CONTRACTING";
+
+    }
+
+    else if (data.gesture === "fist") {
+
+        targetScale = 1;
+
+        status.textContent =
+            "FIST - COLOURS LOCKED";
+
+    }
+
+    else {
+
+        targetScale = 1;
+
+        status.textContent =
+            "HAND TRACKING ACTIVE";
+
+    }
+
+};
+
+
+// ANIMATION
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    currentScale +=
+        (targetScale - currentScale) * 0.06;
+
+    galaxy.scale.setScalar(currentScale);
+
+    galaxy.rotation.y +=
+        (targetRotationY - galaxy.rotation.y) * 0.04;
+
+    galaxy.rotation.x +=
+        (targetRotationX - galaxy.rotation.x) * 0.04;
+
+    stars.rotation.y += 0.0003;
+
+    glow.scale.setScalar(
+        1 + Math.sin(Date.now() * 0.002) * 0.08
+    );
+
+    renderer.render(scene, camera);
+
+}
+
+animate();
+
+
+// RESIZE
+
+window.addEventListener("resize", () => {
+
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+});
+
+</script>
+
+</body>
+</html>
